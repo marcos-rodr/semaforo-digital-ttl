@@ -1,0 +1,1700 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Semáforo Digital TTL — Simulador Didático de Duas Vias</title>
+  <style>
+    :root {
+      --bg: #f4f7fb;
+      --surface: #ffffff;
+      --surface-alt: #f8fafc;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --text: #0f172a;
+      --text-muted: #475569;
+      --text-light: #64748b;
+      --primary: #2563eb;
+      --primary-soft: #eff6ff;
+      --clock: #0ea5e9;
+      --clock-glow: rgba(14, 165, 233, 0.55);
+      --green: #10b981;
+      --green-glow: rgba(16, 185, 129, 0.6);
+      --yellow: #f59e0b;
+      --yellow-glow: rgba(245, 158, 11, 0.65);
+      --red: #ef4444;
+      --red-glow: rgba(239, 68, 68, 0.6);
+      --high: #2563eb;
+      --low: #94a3b8;
+      --radius: 14px;
+      --radius-sm: 9px;
+      --shadow: 0 4px 20px -2px rgba(15, 23, 42, 0.06), 0 1px 3px rgba(15, 23, 42, 0.04);
+      --font-sans: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: var(--font-sans);
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .app-shell {
+      max-width: 1320px;
+      margin: 0 auto;
+      padding: 20px 20px 48px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    /* Header */
+    .header {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 22px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    .header-title {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .header-title h1 {
+      font-size: 1.25rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .header-subtitle {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+    }
+
+    .chip-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .ic-badge {
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+    }
+
+    .safety-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: #ecfdf5;
+      color: #047857;
+      border: 1px solid #a7f3d0;
+      transition: all 0.25s ease;
+    }
+
+    .safety-pill.fault {
+      background: #fef2f2;
+      color: #b91c1c;
+      border-color: #fecaca;
+    }
+
+    .safety-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: currentColor;
+      animation: pulse-dot 1.8s infinite;
+    }
+
+    @keyframes pulse-dot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.82); }
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      font-family: var(--font-sans);
+      font-size: 0.84rem;
+      font-weight: 600;
+      padding: 8px 14px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--text);
+      cursor: pointer;
+      transition: all 0.16s ease;
+      user-select: none;
+    }
+
+    .btn:hover { background: var(--surface-alt); border-color: #94a3b8; }
+    .btn:active { transform: translateY(1px); }
+
+    .btn-primary {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+    }
+    .btn-primary:hover { background: #1d4ed8; border-color: #1d4ed8; }
+
+    .btn-sm { padding: 6px 11px; font-size: 0.78rem; }
+
+    /* Main Grid */
+    .main-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+      gap: 18px;
+      align-items: stretch;
+    }
+
+    @media (max-width: 980px) {
+      .main-grid { grid-template-columns: minmax(0, 1fr); }
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px 20px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      min-width: 0;
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .card-title {
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .stage-tag {
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 6px;
+      background: var(--primary-soft);
+      color: var(--primary);
+      text-transform: uppercase;
+    }
+
+    /* Intersection Canvas */
+    .intersection-wrap {
+      position: relative;
+      background: #e9eff6;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      overflow: hidden;
+      aspect-ratio: 16 / 10;
+      min-height: 290px;
+    }
+
+    .intersection-svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .phase-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding: 10px 14px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+    }
+
+    .phase-label {
+      font-size: 0.88rem;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .state-pill {
+      font-family: var(--font-mono);
+      font-size: 0.82rem;
+      font-weight: 700;
+      background: var(--text);
+      color: #fff;
+      padding: 4px 10px;
+      border-radius: 7px;
+    }
+
+    /* Controls Bar */
+    .controls-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      justify-content: space-between;
+    }
+
+    .btn-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .speed-group {
+      display: inline-flex;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 2px;
+    }
+
+    .speed-btn {
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      font-weight: 600;
+      padding: 4px 9px;
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .speed-btn.active {
+      background: var(--surface);
+      color: var(--primary);
+      box-shadow: 0 1px 2px rgba(0,0,0,0.08);
+    }
+
+    /* Right Column Stages */
+    .stages-col {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      min-width: 0;
+    }
+
+    /* Potentiometer & 555 */
+    .slider-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .slider-top {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.82rem;
+      font-weight: 600;
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      width: 100%;
+      height: 6px;
+      border-radius: 999px;
+      background: #e2e8f0;
+      outline: none;
+      cursor: pointer;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: var(--primary);
+      border: 2px solid #fff;
+      box-shadow: 0 1px 4px rgba(37, 99, 235, 0.4);
+      transition: transform 0.15s ease;
+    }
+
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.12);
+    }
+
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+    }
+
+    .metric-box {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 9px;
+      text-align: center;
+    }
+
+    .metric-label {
+      font-size: 0.68rem;
+      color: var(--text-light);
+      font-weight: 600;
+    }
+
+    .metric-val {
+      font-family: var(--font-mono);
+      font-size: 0.84rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .oscilloscope-box {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: #0f172a;
+      border-radius: 10px;
+      padding: 10px 12px;
+      color: #e2e8f0;
+      min-width: 0;
+      overflow: hidden;
+    }
+
+    .clock-led-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 5px;
+      min-width: 66px;
+    }
+
+    .led-bulb {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: #1e293b;
+      border: 2px solid #334155;
+      transition: all 0.08s ease;
+    }
+
+    .led-bulb.blue.on {
+      background: var(--clock);
+      border-color: #7dd3fc;
+      box-shadow: 0 0 14px var(--clock-glow), inset 0 0 6px #fff;
+    }
+
+    .led-bulb.bit.on {
+      background: #22c55e;
+      border-color: #86efac;
+      box-shadow: 0 0 12px rgba(34, 197, 94, 0.65), inset 0 0 5px #fff;
+    }
+
+    .clock-led-label {
+      font-family: var(--font-mono);
+      font-size: 0.66rem;
+      color: #94a3b8;
+      text-align: center;
+      line-height: 1.2;
+    }
+
+    #scopeCanvas {
+      flex: 1 1 0%;
+      min-width: 0;
+      width: 0;
+      height: 68px;
+      display: block;
+    }
+
+    /* Binary Counter LEDs */
+    .binary-row {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+    }
+
+    .bit-card {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      transition: border-color 0.2s ease, background 0.2s ease;
+    }
+
+    .bit-card.active {
+      background: #f0fdf4;
+      border-color: #86efac;
+    }
+
+    .bit-name {
+      font-family: var(--font-mono);
+      font-size: 0.82rem;
+      font-weight: 700;
+    }
+
+    .bit-meta {
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      color: var(--text-light);
+    }
+
+    /* Boolean Equations Live */
+    .eq-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .eq-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 7px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      transition: all 0.2s ease;
+    }
+
+    .eq-item.on-green { background: #ecfdf5; border-color: #6ee7b7; color: #065f46; }
+    .eq-item.on-yellow { background: #fffbeb; border-color: #fcd34d; color: #92400e; }
+    .eq-item.on-red { background: #fef2f2; border-color: #fca5a5; color: #991b1b; }
+
+    .eq-badge {
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 4px;
+      background: rgba(15, 23, 42, 0.07);
+    }
+
+    /* Tabs Section */
+    .tabs-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+
+    .tabs-nav {
+      display: flex;
+      flex-wrap: wrap;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface-alt);
+      padding: 6px 12px 0;
+      gap: 4px;
+    }
+
+    .tab-btn {
+      font-family: var(--font-sans);
+      font-size: 0.85rem;
+      font-weight: 600;
+      padding: 10px 16px;
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      cursor: pointer;
+      border-bottom: 2px solid transparent;
+      transition: all 0.16s ease;
+    }
+
+    .tab-btn:hover { color: var(--text); }
+    .tab-btn.active {
+      color: var(--primary);
+      border-bottom-color: var(--primary);
+      background: var(--surface);
+      border-radius: 8px 8px 0 0;
+    }
+
+    .tab-panel {
+      display: none;
+      padding: 20px 22px;
+      animation: fadeIn 0.22s ease;
+    }
+
+    .tab-panel.active { display: block; }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Logic Diagram SVG */
+    .logic-svg-wrap {
+      width: 100%;
+      overflow-x: auto;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+    }
+
+    .logic-wire {
+      fill: none;
+      stroke: #cbd5e1;
+      stroke-width: 2.5;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      transition: stroke 0.2s ease, filter 0.2s ease;
+    }
+
+    .logic-wire.high {
+      stroke: var(--primary);
+      filter: drop-shadow(0 0 3px rgba(37, 99, 235, 0.35));
+    }
+
+    .logic-wire.high-green { stroke: var(--green); }
+    .logic-wire.high-yellow { stroke: var(--yellow); }
+    .logic-wire.high-red { stroke: var(--red); }
+
+    /* Truth Table */
+    .table-wrap { overflow-x: auto; }
+
+    table.truth-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      text-align: center;
+    }
+
+    .truth-table th, .truth-table td {
+      padding: 7px 8px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .truth-table th {
+      background: var(--surface-alt);
+      color: var(--text-muted);
+      font-weight: 700;
+      font-family: var(--font-sans);
+      font-size: 0.76rem;
+    }
+
+    .truth-table tbody tr {
+      cursor: pointer;
+      transition: background 0.14s ease;
+    }
+
+    .truth-table tbody tr:hover { background: #f1f5f9; }
+
+    .truth-table tbody tr.current-row {
+      background: #eff6ff;
+      outline: 2px solid var(--primary);
+      outline-offset: -2px;
+      font-weight: 700;
+    }
+
+    .pill-light {
+      display: inline-block;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #e2e8f0;
+      vertical-align: middle;
+    }
+    .pill-light.g { background: var(--green); box-shadow: 0 0 6px var(--green-glow); }
+    .pill-light.y { background: var(--yellow); box-shadow: 0 0 6px var(--yellow-glow); }
+    .pill-light.r { background: var(--red); box-shadow: 0 0 6px var(--red-glow); }
+
+    /* Karnaugh Maps */
+    .kmap-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 16px;
+    }
+
+    .kmap-card {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+    }
+
+    .kmap-title {
+      font-size: 0.88rem;
+      font-weight: 700;
+      margin-bottom: 4px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .kmap-sub {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      margin-bottom: 10px;
+    }
+
+    table.kmap {
+      width: 100%;
+      border-collapse: collapse;
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      text-align: center;
+      background: var(--surface);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+
+    .kmap th, .kmap td {
+      border: 1px solid var(--border);
+      padding: 6px;
+      position: relative;
+    }
+
+    .kmap th {
+      background: #f1f5f9;
+      color: var(--text-muted);
+      font-weight: 700;
+    }
+
+    .kmap td.val-1 {
+      background: #eff6ff;
+      color: var(--primary);
+      font-weight: 700;
+    }
+
+    .kmap td.active-cell {
+      box-shadow: inset 0 0 0 2.5px #0f172a;
+      background: #dbeafe !important;
+      animation: pulse-cell 1s infinite alternate;
+    }
+
+    @keyframes pulse-cell {
+      from { transform: scale(1); }
+      to { transform: scale(0.96); }
+    }
+
+    /* Fault Lab */
+    .fault-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      gap: 12px;
+    }
+
+    .fault-card {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      background: var(--surface-alt);
+      cursor: pointer;
+      transition: all 0.16s ease;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .fault-card:hover { border-color: #94a3b8; }
+    .fault-card.selected {
+      background: #fef2f2;
+      border-color: #ef4444;
+      box-shadow: 0 0 0 1px #ef4444;
+    }
+    .fault-card.selected.normal {
+      background: #ecfdf5;
+      border-color: #10b981;
+      box-shadow: 0 0 0 1px #10b981;
+    }
+
+    .fault-title { font-weight: 700; font-size: 0.88rem; }
+    .fault-desc { font-size: 0.78rem; color: var(--text-muted); }
+
+    .toast {
+      position: fixed;
+      bottom: 22px;
+      right: 22px;
+      background: #0f172a;
+      color: #fff;
+      padding: 10px 16px;
+      border-radius: 10px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      box-shadow: 0 10px 25px rgba(15, 23, 42, 0.25);
+      opacity: 0;
+      transform: translateY(10px);
+      pointer-events: none;
+      transition: all 0.25s ease;
+      z-index: 100;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+
+    .hint-text {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Header -->
+    <header class="header">
+      <div class="header-title">
+        <h1>
+          <span>🚦 Semáforo Digital TTL — Cruzamento de Duas Vias</span>
+        </h1>
+        <p class="header-subtitle">
+          Simulador didático interativo: oscilador astável, contagem binária síncrona de 4 bits e lógica combinacional sem microcontrolador.
+        </p>
+      </div>
+      <div class="chip-row">
+        <span class="ic-badge">U1: NE555N</span>
+        <span class="ic-badge">U2: SN74LS193N</span>
+        <span class="ic-badge">U3/U5: HD74LS08P</span>
+        <span class="ic-badge">U4: DM74LS10</span>
+        <span id="safetyPill" class="safety-pill">
+          <span class="safety-dot"></span>
+          <span id="safetyText">Exclusão Mútua OK</span>
+        </span>
+        <button class="btn btn-sm" id="btnShare" title="Copiar link com o estado e ajuste atuais">
+          🔗 Compartilhar
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Interactive Workspace -->
+    <section class="main-grid">
+      <!-- Left: Animated 2-Way Intersection -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">
+            Cruzamento Animado
+            <span class="stage-tag">Via 1 × Via 2</span>
+          </div>
+          <span class="hint-text">Clique na tabela abaixo para saltar para qualquer estado</span>
+        </div>
+
+        <div class="intersection-wrap">
+          <svg class="intersection-svg" viewBox="0 0 640 400" id="intersectionSvg">
+            <rect width="640" height="400" fill="#e2ece9" />
+            <rect x="16" y="16" width="224" height="114" rx="14" fill="#d1dfd9" />
+            <rect x="400" y="16" width="224" height="114" rx="14" fill="#d1dfd9" />
+            <rect x="16" y="270" width="224" height="114" rx="14" fill="#d1dfd9" />
+            <rect x="400" y="270" width="224" height="114" rx="14" fill="#d1dfd9" />
+
+            <rect x="0" y="145" width="640" height="110" fill="#334155" />
+            <rect x="255" y="0" width="130" height="400" fill="#334155" />
+            <rect x="255" y="145" width="130" height="110" fill="#334155" />
+
+            <line x1="0" y1="200" x2="235" y2="200" stroke="#94a3b8" stroke-width="3" stroke-dasharray="14 12" />
+            <line x1="405" y1="200" x2="640" y2="200" stroke="#94a3b8" stroke-width="3" stroke-dasharray="14 12" />
+            <line x1="320" y1="0" x2="320" y2="125" stroke="#94a3b8" stroke-width="3" stroke-dasharray="14 12" />
+            <line x1="320" y1="275" x2="320" y2="400" stroke="#94a3b8" stroke-width="3" stroke-dasharray="14 12" />
+
+            <line x1="246" y1="204" x2="246" y2="252" stroke="#f8fafc" stroke-width="4" />
+            <line x1="258" y1="136" x2="316" y2="136" stroke="#f8fafc" stroke-width="4" />
+
+            <g fill="#cbd5e1" opacity="0.65">
+              <rect x="234" y="152" width="10" height="8" /><rect x="234" y="168" width="10" height="8" />
+              <rect x="234" y="184" width="10" height="8" /><rect x="234" y="210" width="10" height="8" />
+              <rect x="234" y="226" width="10" height="8" /><rect x="234" y="242" width="10" height="8" />
+              <rect x="264" y="122" width="8" height="10" /><rect x="280" y="122" width="8" height="10" />
+              <rect x="296" y="122" width="8" height="10" /><rect x="328" y="122" width="8" height="10" />
+              <rect x="344" y="122" width="8" height="10" /><rect x="360" y="122" width="8" height="10" />
+            </g>
+
+            <text x="26" y="172" fill="#cbd5e1" font-size="12" font-weight="700" font-family="sans-serif">VIA 1 (Horizontal)</text>
+            <text x="396" y="34" fill="#475569" font-size="12" font-weight="700" font-family="sans-serif">VIA 2 (Vertical)</text>
+
+            <g id="carsLayer"></g>
+
+            <g transform="translate(178, 272)">
+              <rect x="0" y="0" width="76" height="32" rx="8" fill="#0f172a" stroke="#475569" stroke-width="2" />
+              <text x="38" y="-7" text-anchor="middle" fill="#0f172a" font-size="11" font-weight="700">Semáf. 1</text>
+              <circle id="svgV1" cx="16" cy="16" r="8" fill="#1e293b" />
+              <circle id="svgA1" cx="38" cy="16" r="8" fill="#1e293b" />
+              <circle id="svgR1" cx="60" cy="16" r="8" fill="#1e293b" />
+            </g>
+
+            <g transform="translate(405, 56)">
+              <rect x="0" y="0" width="76" height="32" rx="8" fill="#0f172a" stroke="#475569" stroke-width="2" />
+              <text x="38" y="-7" text-anchor="middle" fill="#0f172a" font-size="11" font-weight="700">Semáf. 2</text>
+              <circle id="svgV2" cx="16" cy="16" r="8" fill="#1e293b" />
+              <circle id="svgA2" cx="38" cy="16" r="8" fill="#1e293b" />
+              <circle id="svgR2" cx="60" cy="16" r="8" fill="#1e293b" />
+            </g>
+          </svg>
+        </div>
+
+        <div class="phase-banner">
+          <div class="phase-label" id="phaseText">Via 1 parada / Via 2 livre</div>
+          <div class="state-pill" id="statePill">Estado 00 · 0000</div>
+        </div>
+
+        <div class="controls-row">
+          <div class="btn-group">
+            <button class="btn btn-primary" id="btnPlayPause">⏸ Pausar</button>
+            <button class="btn" id="btnStep">⏭ +1 Pulso (Clock)</button>
+            <button class="btn" id="btnReset">↺ Zerar (0000)</button>
+          </div>
+          <div class="speed-group" title="Multiplicador visual de velocidade">
+            <button class="speed-btn active" data-speed="1">1×</button>
+            <button class="speed-btn" data-speed="2">2×</button>
+            <button class="speed-btn" data-speed="4">4×</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: 3 Hardware Stages -->
+      <div class="stages-col">
+        <!-- Stage 1: NE555N -->
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">
+              1. Gerador de Clock
+              <span class="stage-tag">NE555N Astável</span>
+            </div>
+            <span class="hint-text" id="rbDisplay">R_B = 5,0 kΩ</span>
+          </div>
+
+          <div class="slider-wrap">
+            <div class="slider-top">
+              <span>Potenciômetro R<sub>B</sub> (1 kΩ – 10 kΩ)</span>
+              <span class="hint-text">R<sub>A</sub> = 10 kΩ · C<sub>1</sub> = 100 µF</span>
+            </div>
+            <input type="range" id="rbSlider" min="1000" max="10000" step="100" value="5000" />
+          </div>
+
+          <div class="metrics-grid">
+            <div class="metric-box">
+              <div class="metric-label">t<sub>H</sub> (ALTO)</div>
+              <div class="metric-val" id="valTh">1,04 s</div>
+            </div>
+            <div class="metric-box">
+              <div class="metric-label">t<sub>L</sub> (BAIXO)</div>
+              <div class="metric-val" id="valTl">0,35 s</div>
+            </div>
+            <div class="metric-box">
+              <div class="metric-label">Freq. f</div>
+              <div class="metric-val" id="valFreq">0,72 Hz</div>
+            </div>
+            <div class="metric-box">
+              <div class="metric-label">Ciclo (16 est.)</div>
+              <div class="metric-val" id="valCycle">22,2 s</div>
+            </div>
+          </div>
+
+          <div class="oscilloscope-box">
+            <div class="clock-led-wrap">
+              <div class="led-bulb blue" id="clockLed"></div>
+              <div class="clock-led-label">LED Azul<br>(Ativo Baixo)</div>
+            </div>
+            <canvas id="scopeCanvas" width="420" height="68"></canvas>
+          </div>
+        </div>
+
+        <!-- Stage 2: SN74LS193N -->
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">
+              2. Contador Síncrono 4 Bits
+              <span class="stage-tag">SN74LS193N</span>
+            </div>
+            <span class="hint-text">Avança na borda de subida (0 → 1)</span>
+          </div>
+
+          <div class="binary-row">
+            <div class="bit-card" id="bitCardD">
+              <div class="led-bulb bit" id="ledQD"></div>
+              <div class="bit-name">Q<sub>D</sub> = <span id="valQD">0</span></div>
+              <div class="bit-meta">2³ = 8 · Pino 7</div>
+            </div>
+            <div class="bit-card" id="bitCardC">
+              <div class="led-bulb bit" id="ledQC"></div>
+              <div class="bit-name">Q<sub>C</sub> = <span id="valQC">0</span></div>
+              <div class="bit-meta">2² = 4 · Pino 6</div>
+            </div>
+            <div class="bit-card" id="bitCardB">
+              <div class="led-bulb bit" id="ledQB"></div>
+              <div class="bit-name">Q<sub>B</sub> = <span id="valQB">0</span></div>
+              <div class="bit-meta">2¹ = 2 · Pino 2</div>
+            </div>
+            <div class="bit-card" id="bitCardA">
+              <div class="led-bulb bit" id="ledQA"></div>
+              <div class="bit-name">Q<sub>A</sub> = <span id="valQA">0</span></div>
+              <div class="bit-meta">2⁰ = 1 · Pino 3</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Stage 3: Boolean Equations -->
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">
+              3. Lógica Combinacional
+              <span class="stage-tag">X = Q<sub>A</sub>·Q<sub>B</sub>·Q<sub>C</sub> = <span id="valX">0</span></span>
+            </div>
+            <span class="hint-text">Portas AND + NAND (NOT)</span>
+          </div>
+
+          <div class="eq-grid">
+            <div class="eq-item" id="eqV1"><span>V₁ = Q<sub>D</sub>·X̄</span><span class="eq-badge" id="bV1">0</span></div>
+            <div class="eq-item" id="eqV2"><span>V₂ = Q̄<sub>D</sub>·X̄</span><span class="eq-badge" id="bV2">1</span></div>
+            <div class="eq-item" id="eqA1"><span>A₁ = Q<sub>D</sub>·X</span><span class="eq-badge" id="bA1">0</span></div>
+            <div class="eq-item" id="eqA2"><span>A₂ = Q̄<sub>D</sub>·X</span><span class="eq-badge" id="bA2">0</span></div>
+            <div class="eq-item" id="eqR1"><span>R₁ = Q̄<sub>D</sub></span><span class="eq-badge" id="bR1">1</span></div>
+            <div class="eq-item" id="eqR2"><span>R₂ = Q<sub>D</sub></span><span class="eq-badge" id="bR2">0</span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Bottom Didactic Tabs -->
+    <section class="tabs-card">
+      <nav class="tabs-nav">
+        <button class="tab-btn active" data-tab="tab-logic">⚡ Diagrama Lógico Animado</button>
+        <button class="tab-btn" data-tab="tab-table">📊 Tabela-Verdade (16 Estados)</button>
+        <button class="tab-btn" data-tab="tab-kmap">🗺️ Mapas de Karnaugh</button>
+        <button class="tab-btn" data-tab="tab-faults">🛠️ Laboratório de Falhas</button>
+      </nav>
+
+      <!-- Tab 1: Animated Logic Diagram -->
+      <div class="tab-panel active" id="tab-logic">
+        <p class="hint-text" style="margin-bottom: 12px;">
+          Observe em tempo real como os bits <strong>Q<sub>D</sub>, Q<sub>C</sub>, Q<sub>B</sub>, Q<sub>A</sub></strong> fluem pelos CIs <strong>U3 (74LS08)</strong>, <strong>U4 (DM74LS10 como NOT)</strong> e <strong>U5 (74LS08)</strong>. Linhas azuis representam nível lógico ALTO (1).
+        </p>
+        <div class="logic-svg-wrap">
+          <svg viewBox="0 0 990 340" width="100%" style="min-width: 680px; height: auto; display: block;">
+            <g font-family="monospace" font-size="13" font-weight="700" fill="#0f172a">
+              <text x="16" y="45">QA</text>
+              <text x="16" y="85">QB</text>
+              <text x="16" y="135">QC</text>
+              <text x="16" y="235">QD</text>
+            </g>
+
+            <path id="w-qa" class="logic-wire" d="M 45 40 L 130 40" />
+            <path id="w-qb" class="logic-wire" d="M 45 80 L 130 80" />
+            <path id="w-qc" class="logic-wire" d="M 45 130 L 250 130 L 250 105 L 270 105" />
+            <path id="w-qd-main" class="logic-wire" d="M 45 230 L 115 230" />
+            <path id="w-qd-u4" class="logic-wire" d="M 115 230 L 115 230 L 150 230" />
+            <path id="w-qd-v1" class="logic-wire" d="M 115 230 L 115 160 L 580 160 L 580 55 L 610 55" />
+            <path id="w-qd-a1" class="logic-wire" d="M 580 160 L 580 120 L 610 120" />
+            <path id="w-qd-r2" class="logic-wire" d="M 115 230 L 115 315 L 780 315" />
+
+            <g transform="translate(130, 30)">
+              <path d="M 0 0 L 32 0 A 25 25 0 0 1 32 50 L 0 50 Z" fill="#fff" stroke="#334155" stroke-width="2" />
+              <text x="24" y="29" text-anchor="middle" font-size="11" font-weight="700" fill="#334155">AND</text>
+              <text x="28" y="-6" text-anchor="middle" font-size="10" fill="#64748b">U3.1</text>
+            </g>
+            <path id="w-qaqb" class="logic-wire" d="M 187 55 L 245 55 L 245 75 L 270 75" />
+
+            <g transform="translate(270, 65)">
+              <path d="M 0 0 L 32 0 A 25 25 0 0 1 32 50 L 0 50 Z" fill="#fff" stroke="#334155" stroke-width="2" />
+              <text x="24" y="29" text-anchor="middle" font-size="11" font-weight="700" fill="#334155">AND</text>
+              <text x="28" y="-6" text-anchor="middle" font-size="10" fill="#64748b">U3.2 (X)</text>
+            </g>
+            <path id="w-x-out" class="logic-wire" d="M 327 90 L 380 90" />
+            <path id="w-x-u4" class="logic-wire" d="M 380 90 L 420 90" />
+            <path id="w-x-a1" class="logic-wire" d="M 380 90 L 380 140 L 610 140" />
+            <path id="w-x-a2" class="logic-wire" d="M 380 140 L 380 280 L 610 280" />
+
+            <g transform="translate(420, 65)">
+              <path d="M 0 0 L 32 0 A 25 25 0 0 1 32 50 L 0 50 Z" fill="#fff" stroke="#334155" stroke-width="2" />
+              <circle cx="62" cy="25" r="5" fill="#fff" stroke="#334155" stroke-width="2" />
+              <text x="24" y="29" text-anchor="middle" font-size="10" font-weight="700" fill="#334155">NOT</text>
+              <text x="30" y="-6" text-anchor="middle" font-size="10" fill="#64748b">U4.2 (+5V)</text>
+            </g>
+            <path id="w-xbar" class="logic-wire" d="M 487 90 L 545 90 L 545 75 L 610 75" />
+            <path id="w-xbar-v2" class="logic-wire" d="M 545 90 L 545 215 L 610 215" />
+
+            <g transform="translate(150, 205)">
+              <path d="M 0 0 L 32 0 A 25 25 0 0 1 32 50 L 0 50 Z" fill="#fff" stroke="#334155" stroke-width="2" />
+              <circle cx="62" cy="25" r="5" fill="#fff" stroke="#334155" stroke-width="2" />
+              <text x="24" y="29" text-anchor="middle" font-size="10" font-weight="700" fill="#334155">NOT</text>
+              <text x="30" y="-6" text-anchor="middle" font-size="10" fill="#64748b">U4.1 (+5V)</text>
+            </g>
+            <path id="w-qdbar-r1" class="logic-wire" d="M 217 230 L 320 230 L 320 185 L 780 185" />
+            <path id="w-qdbar-v2" class="logic-wire" d="M 320 230 L 515 230 L 515 195 L 610 195" />
+            <path id="w-qdbar-a2" class="logic-wire" d="M 515 230 L 515 260 L 610 260" />
+
+            <g transform="translate(610, 40)">
+              <path d="M 0 0 L 32 0 A 25 25 0 0 1 32 50 L 0 50 Z" fill="#fff" stroke="#334155" stroke-width="2" />
+              <text x="24" y="29" text-anchor="middle" font-size="11" font-weight="700" fill="#334155">AND</text>
+              <text x="28" y="-6" text-anchor="middle" font-size="10" fill="#64748b">U3.3</text>
+            </g>
+            <path id="w-out-v1" class="logic-wire" d="M 667 65 L 780 65" />
+
+            <g transform="translate(610, 105)">
+              <path d="M 0 0 L 32 0 A 25 25 0 0 1 32 50 L 0 50 Z" fill="#fff" stroke="#334155" stroke-width="2" />
+              <text x="24" y="29" text-anchor="middle" font-size="11" font-weight="700" fill="#334155">AND</text>
+              <text x="28" y="-6" text-anchor="middle" font-size="10" fill="#64748b">U3.4</text>
+            </g>
+            <path id="w-out-a1" class="logic-wire" d="M 667 130 L 780 130" />
+
+            <g transform="translate(610, 180)">
+              <path d="M 0 0 L 32 0 A 25 25 0 0 1 32 50 L 0 50 Z" fill="#fff" stroke="#334155" stroke-width="2" />
+              <text x="24" y="29" text-anchor="middle" font-size="11" font-weight="700" fill="#334155">AND</text>
+              <text x="28" y="-6" text-anchor="middle" font-size="10" fill="#64748b">U5.4</text>
+            </g>
+            <path id="w-out-v2" class="logic-wire" d="M 667 205 L 780 205" />
+
+            <g transform="translate(610, 245)">
+              <path d="M 0 0 L 32 0 A 25 25 0 0 1 32 50 L 0 50 Z" fill="#fff" stroke="#334155" stroke-width="2" />
+              <text x="24" y="29" text-anchor="middle" font-size="11" font-weight="700" fill="#334155">AND</text>
+              <text x="28" y="-6" text-anchor="middle" font-size="10" fill="#64748b">U5.3</text>
+            </g>
+            <path id="w-out-a2" class="logic-wire" d="M 667 270 L 780 270" />
+
+            <g font-family="monospace" font-size="12" font-weight="700" fill="#0f172a">
+              <circle id="diag-v1" cx="795" cy="65" r="10" fill="#e2e8f0" stroke="#64748b" />
+              <text x="815" y="69">V₁ (Semáf. 1 Verde)</text>
+
+              <circle id="diag-a1" cx="795" cy="130" r="10" fill="#e2e8f0" stroke="#64748b" />
+              <text x="815" y="134">A₁ (Semáf. 1 Amarelo)</text>
+
+              <circle id="diag-r1" cx="795" cy="185" r="10" fill="#e2e8f0" stroke="#64748b" />
+              <text x="815" y="189">R₁ (Semáf. 1 Vermelho)</text>
+
+              <circle id="diag-v2" cx="795" cy="205" r="10" fill="#e2e8f0" stroke="#64748b" />
+              <text x="815" y="209">V₂ (Semáf. 2 Verde)</text>
+
+              <circle id="diag-a2" cx="795" cy="270" r="10" fill="#e2e8f0" stroke="#64748b" />
+              <text x="815" y="274">A₂ (Semáf. 2 Amarelo)</text>
+
+              <circle id="diag-r2" cx="795" cy="315" r="10" fill="#e2e8f0" stroke="#64748b" />
+              <text x="815" y="319">R₂ (Semáf. 2 Vermelho)</text>
+            </g>
+          </svg>
+        </div>
+      </div>
+
+      <!-- Tab 2: Truth Table -->
+      <div class="tab-panel" id="tab-table">
+        <p class="hint-text" style="margin-bottom: 12px;">
+          Tabela-verdade completa dos 16 estados do contador <strong>SN74LS193N</strong>. Clique em qualquer linha para inspecionar aquele estado no simulador.
+        </p>
+        <div class="table-wrap">
+          <table class="truth-table" id="truthTable">
+            <thead>
+              <tr>
+                <th>Dec</th>
+                <th>Q<sub>D</sub></th><th>Q<sub>C</sub></th><th>Q<sub>B</sub></th><th>Q<sub>A</sub></th>
+                <th>X</th>
+                <th>V₁</th><th>A₁</th><th>R₁</th>
+                <th>V₂</th><th>A₂</th><th>R₂</th>
+                <th>Fase do Cruzamento</th>
+              </tr>
+            </thead>
+            <tbody id="truthBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Tab 3: Karnaugh Maps -->
+      <div class="tab-panel" id="tab-kmap">
+        <p class="hint-text" style="margin-bottom: 12px;">
+          Mapas de Karnaugh de 4 variáveis em código de Gray (<code>00, 01, 11, 10</code>). A célula destacada acompanha o estado atual do contador.
+          Aplicando De Morgan em V₁ e V₂ (<code>Q̄<sub>C</sub> + Q̄<sub>B</sub> + Q̄<sub>A</sub> = (Q<sub>C</sub>·Q<sub>B</sub>·Q<sub>A</sub>)̄</code>), elimina-se a necessidade de portas OR.
+        </p>
+        <div class="kmap-grid" id="kmapGrid"></div>
+      </div>
+
+      <!-- Tab 4: Fault Diagnosis Lab -->
+      <div class="tab-panel" id="tab-faults">
+        <p class="hint-text" style="margin-bottom: 12px;">
+          Simule erros reais de montagem em protoboard (baseados no guia de diagnóstico do manual) e observe o impacto imediato no circuito.
+        </p>
+        <div class="fault-grid" id="faultGrid"></div>
+      </div>
+    </section>
+  </div>
+
+  <div class="toast" id="toast">Link copiado para a área de transferência!</div>
+
+  <script>
+    const RA = 10000;
+    const C1 = 100e-6;
+
+    let state = 0;
+    let rb = 5000;
+    let running = true;
+    let speedMult = 1;
+    let activeFault = "normal";
+
+    let cycleElapsed = 0;
+    let lastTimestamp = performance.now();
+
+    const SCOPE_POINTS = 180;
+    const scopeV = new Array(SCOPE_POINTS).fill(2.5);
+    const scopeOut = new Array(SCOPE_POINTS).fill(1);
+
+    const FAULTS = [
+      {
+        id: "normal",
+        title: "✅ Montagem Correta (Nominal)",
+        desc: "Todos os pinos e capacitores conectados corretamente. Exclusão mútua garantida entre Via 1 e Via 2."
+      },
+      {
+        id: "swap_qa_qb",
+        title: "🔀 Inversão Q_A ↔ Q_B (Pinos 2 e 3)",
+        desc: "Erro clássico no SN74LS193N: pino 2 é QB e pino 3 é QA. A contagem salta 0000 → 0010 → 0001 e o Amarelo acende no estado errado (11 em vez de 7)."
+      },
+      {
+        id: "u4_gnd",
+        title: "⚠️ DM74LS10 sem +5V nos pinos 1,2,4,5",
+        desc: "Pinos auxiliares do inversor ligados ao GND em vez de +5V: saídas Q̄_D e X̄ ficam travadas em ALTO (1), violando a exclusão mútua!"
+      },
+      {
+        id: "swap_x_xbar",
+        title: "🟡 Troca entre X e X̄ nas entradas",
+        desc: "As portas de Verde recebem X e as de Amarelo recebem X̄. Resultado: o Amarelo fica aceso por 7 pulsos e o Verde por apenas 1 pulso."
+      },
+      {
+        id: "no_c2_noise",
+        title: "⚡ Sem Capacitor C₂ (470 µF)",
+        desc: "Ruído de comutação do NE555N na linha de +5V provoca disparos duplos aleatórios na borda de subida do contador."
+      }
+    ];
+
+    function evalCircuit(s, fault = activeFault) {
+      let QD = (s >> 3) & 1;
+      let QC = (s >> 2) & 1;
+      let QB = (s >> 1) & 1;
+      let QA = s & 1;
+
+      if (fault === "swap_qa_qb") {
+        const tmp = QA;
+        QA = QB;
+        QB = tmp;
+      }
+
+      const X = QA & QB & QC;
+      let QDbar = QD ^ 1;
+      let Xbar = X ^ 1;
+
+      if (fault === "u4_gnd") {
+        QDbar = 1;
+        Xbar = 1;
+      }
+
+      let V1, A1, R1, V2, A2, R2;
+      if (fault === "swap_x_xbar") {
+        V1 = QD & X;
+        A1 = QD & Xbar;
+        R1 = QDbar;
+        V2 = QDbar & X;
+        A2 = QDbar & Xbar;
+        R2 = QD;
+      } else {
+        V1 = QD & Xbar;
+        A1 = QD & X;
+        R1 = QDbar;
+        V2 = QDbar & Xbar;
+        A2 = QDbar & X;
+        R2 = QD;
+      }
+
+      const mutualSafe = !((V1 || A1) && (V2 || A2));
+      let phase = "";
+      if (!mutualSafe) {
+        phase = "PERIGO: Falha de Exclusão Mútua!";
+      } else {
+        const p1 = V1 ? "Via 1 livre" : A1 ? "Via 1 atenção" : "Via 1 parada";
+        const p2 = V2 ? "Via 2 livre" : A2 ? "Via 2 atenção" : "Via 2 parada";
+        phase = `${p1} / ${p2}`;
+      }
+
+      return { QD, QC, QB, QA, X, QDbar, Xbar, V1, A1, R1, V2, A2, R2, mutualSafe, phase };
+    }
+
+    function getTimings() {
+      const tH = Math.LN2 * (RA + rb) * C1;
+      const tL = Math.LN2 * rb * C1;
+      const T = tH + tL;
+      const f = 1 / T;
+      const cycle16 = 16 * T;
+      return { tH, tL, T, f, cycle16 };
+    }
+
+    const carsLayer = document.getElementById("carsLayer");
+    const carsH = [
+      { x: 40, y: 214, speed: 0, maxSpeed: 135, color: "#3b82f6" },
+      { x: -130, y: 214, speed: 0, maxSpeed: 135, color: "#6366f1" }
+    ];
+    const carsV = [
+      { x: 274, y: 30, speed: 0, maxSpeed: 120, color: "#ec4899" },
+      { x: 274, y: -120, speed: 0, maxSpeed: 120, color: "#14b8a6" }
+    ];
+
+    function renderCars(dt, logic) {
+      const goH = logic.V1 === 1;
+      carsH.forEach((car, idx) => {
+        const front = car.x + 36;
+        const other = carsH[(idx + 1) % carsH.length];
+        const distToOther = (other.x > car.x) ? (other.x - front) : 999;
+
+        const beforeStopLine = front <= 246 && front >= 195;
+        const mustStop = (!goH && beforeStopLine) || (distToOther < 22);
+
+        if (mustStop) {
+          car.speed = Math.max(0, car.speed - 420 * dt);
+        } else {
+          car.speed = Math.min(car.maxSpeed, car.speed + 220 * dt);
+        }
+
+        car.x += car.speed * dt;
+        if (car.x > 660) car.x = -60;
+      });
+
+      const goV = logic.V2 === 1;
+      carsV.forEach((car, idx) => {
+        const front = car.y + 36;
+        const other = carsV[(idx + 1) % carsV.length];
+        const distToOther = (other.y > car.y) ? (other.y - front) : 999;
+
+        const beforeStopLine = front <= 136 && front >= 85;
+        const mustStop = (!goV && beforeStopLine) || (distToOther < 22);
+
+        if (mustStop) {
+          car.speed = Math.max(0, car.speed - 400 * dt);
+        } else {
+          car.speed = Math.min(car.maxSpeed, car.speed + 200 * dt);
+        }
+
+        car.y += car.speed * dt;
+        if (car.y > 420) car.y = -60;
+      });
+
+      let html = "";
+      carsH.forEach(c => {
+        html += `<g transform="translate(${c.x.toFixed(1)}, ${c.y})">
+          <rect width="36" height="20" rx="5" fill="${c.color}" stroke="#0f172a" stroke-width="1.2"/>
+          <rect x="22" y="3" width="9" height="14" rx="2" fill="#e0f2fe" opacity="0.85"/>
+          <circle cx="35" cy="4" r="2" fill="#fef08a"/><circle cx="35" cy="16" r="2" fill="#fef08a"/>
+        </g>`;
+      });
+      carsV.forEach(c => {
+        html += `<g transform="translate(${c.x}, ${c.y.toFixed(1)})">
+          <rect width="20" height="36" rx="5" fill="${c.color}" stroke="#0f172a" stroke-width="1.2"/>
+          <rect x="3" y="22" width="14" height="9" rx="2" fill="#e0f2fe" opacity="0.85"/>
+          <circle cx="4" cy="35" r="2" fill="#fef08a"/><circle cx="16" cy="35" r="2" fill="#fef08a"/>
+        </g>`;
+      });
+      carsLayer.innerHTML = html;
+    }
+
+    const scopeCanvas = document.getElementById("scopeCanvas");
+    const scopeCtx = scopeCanvas.getContext("2d");
+
+    function drawScope() {
+      const w = scopeCanvas.width;
+      const h = scopeCanvas.height;
+      scopeCtx.clearRect(0, 0, w, h);
+
+      scopeCtx.strokeStyle = "rgba(148, 163, 184, 0.2)";
+      scopeCtx.lineWidth = 1;
+      scopeCtx.setLineDash([4, 4]);
+      const y23 = h - (3.33 / 5) * (h - 10) - 5;
+      const y13 = h - (1.67 / 5) * (h - 10) - 5;
+      scopeCtx.beginPath();
+      scopeCtx.moveTo(0, y23); scopeCtx.lineTo(w, y23);
+      scopeCtx.moveTo(0, y13); scopeCtx.lineTo(w, y13);
+      scopeCtx.stroke();
+      scopeCtx.setLineDash([]);
+
+      scopeCtx.strokeStyle = "#38bdf8";
+      scopeCtx.lineWidth = 2;
+      scopeCtx.beginPath();
+      for (let i = 0; i < SCOPE_POINTS; i++) {
+        const x = (i / (SCOPE_POINTS - 1)) * w;
+        const y = scopeOut[i] ? 8 : h - 8;
+        if (i === 0) scopeCtx.moveTo(x, y);
+        else scopeCtx.lineTo(x, y);
+      }
+      scopeCtx.stroke();
+
+      scopeCtx.strokeStyle = "#fbbf24";
+      scopeCtx.lineWidth = 2;
+      scopeCtx.beginPath();
+      for (let i = 0; i < SCOPE_POINTS; i++) {
+        const x = (i / (SCOPE_POINTS - 1)) * w;
+        const y = h - (scopeV[i] / 5) * (h - 10) - 5;
+        if (i === 0) scopeCtx.moveTo(x, y);
+        else scopeCtx.lineTo(x, y);
+      }
+      scopeCtx.stroke();
+
+      scopeCtx.font = "10px monospace";
+      scopeCtx.fillStyle = "#38bdf8";
+      scopeCtx.fillText("Pino 3 (OUT)", 6, 12);
+      scopeCtx.fillStyle = "#fbbf24";
+      scopeCtx.fillText("Vc1 (1/3–2/3 Vcc)", 92, 12);
+    }
+
+    function setSvgLight(id, on, color, glow) {
+      const el = document.getElementById(id);
+      if (on) {
+        el.setAttribute("fill", color);
+        el.style.filter = `drop-shadow(0 0 8px ${glow})`;
+      } else {
+        el.setAttribute("fill", "#1e293b");
+        el.style.filter = "none";
+      }
+    }
+
+    function setWire(id, active, cls = "high") {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.classList.remove("high", "high-green", "high-yellow", "high-red");
+      if (active) el.classList.add(cls);
+    }
+
+    function updateUI() {
+      const L = evalCircuit(state);
+      const binStr = `${L.QD}${L.QC}${L.QB}${L.QA}`;
+
+      const safetyPill = document.getElementById("safetyPill");
+      const safetyText = document.getElementById("safetyText");
+      if (L.mutualSafe) {
+        safetyPill.classList.remove("fault");
+        safetyText.textContent = "Exclusão Mútua OK";
+      } else {
+        safetyPill.classList.add("fault");
+        safetyText.textContent = "Conflito de Sinais!";
+      }
+
+      setSvgLight("svgV1", L.V1, "#10b981", "rgba(16,185,129,0.9)");
+      setSvgLight("svgA1", L.A1, "#f59e0b", "rgba(245,158,11,0.9)");
+      setSvgLight("svgR1", L.R1, "#ef4444", "rgba(239,68,68,0.9)");
+
+      setSvgLight("svgV2", L.V2, "#10b981", "rgba(16,185,129,0.9)");
+      setSvgLight("svgA2", L.A2, "#f59e0b", "rgba(245,158,11,0.9)");
+      setSvgLight("svgR2", L.R2, "#ef4444", "rgba(239,68,68,0.9)");
+
+      document.getElementById("phaseText").textContent = L.phase;
+      document.getElementById("statePill").textContent = `Estado ${String(state).padStart(2, "0")} · ${binStr}`;
+
+      const bits = [
+        ["D", L.QD], ["C", L.QC], ["B", L.QB], ["A", L.QA]
+      ];
+      bits.forEach(([name, val]) => {
+        document.getElementById(`valQ${name}`).textContent = val;
+        document.getElementById(`ledQ${name}`).classList.toggle("on", val === 1);
+        document.getElementById(`bitCard${name}`).classList.toggle("active", val === 1);
+      });
+
+      document.getElementById("valX").textContent = L.X;
+      const eqs = [
+        ["V1", L.V1, "on-green"],
+        ["A1", L.A1, "on-yellow"],
+        ["R1", L.R1, "on-red"],
+        ["V2", L.V2, "on-green"],
+        ["A2", L.A2, "on-yellow"],
+        ["R2", L.R2, "on-red"]
+      ];
+      eqs.forEach(([k, v, cls]) => {
+        const item = document.getElementById(`eq${k}`);
+        item.classList.remove("on-green", "on-yellow", "on-red");
+        if (v) item.classList.add(cls);
+        document.getElementById(`b${k}`).textContent = v;
+      });
+
+      setWire("w-qa", L.QA);
+      setWire("w-qb", L.QB);
+      setWire("w-qc", L.QC);
+      setWire("w-qaqb", L.QA & L.QB);
+      setWire("w-x-out", L.X);
+      setWire("w-x-u4", L.X);
+      setWire("w-x-a1", L.X);
+      setWire("w-x-a2", L.X);
+      setWire("w-xbar", L.Xbar);
+      setWire("w-xbar-v2", L.Xbar);
+
+      setWire("w-qd-main", L.QD);
+      setWire("w-qd-u4", L.QD);
+      setWire("w-qd-v1", L.QD);
+      setWire("w-qd-a1", L.QD);
+      setWire("w-qd-r2", L.QD, "high-red");
+
+      setWire("w-qdbar-r1", L.QDbar, "high-red");
+      setWire("w-qdbar-v2", L.QDbar);
+      setWire("w-qdbar-a2", L.QDbar);
+
+      setWire("w-out-v1", L.V1, "high-green");
+      setWire("w-out-a1", L.A1, "high-yellow");
+      setWire("w-out-v2", L.V2, "high-green");
+      setWire("w-out-a2", L.A2, "high-yellow");
+
+      const diagLeds = [
+        ["diag-v1", L.V1, "#10b981"],
+        ["diag-a1", L.A1, "#f59e0b"],
+        ["diag-r1", L.R1, "#ef4444"],
+        ["diag-v2", L.V2, "#10b981"],
+        ["diag-a2", L.A2, "#f59e0b"],
+        ["diag-r2", L.R2, "#ef4444"]
+      ];
+      diagLeds.forEach(([id, on, col]) => {
+        document.getElementById(id).setAttribute("fill", on ? col : "#e2e8f0");
+      });
+
+      document.querySelectorAll("#truthBody tr").forEach((tr, idx) => {
+        tr.classList.toggle("current-row", idx === state);
+      });
+
+      const rowKey = `${L.QD}${L.QC}`;
+      const colKey = `${L.QB}${L.QA}`;
+      document.querySelectorAll(".kmap td[data-rc]").forEach(td => {
+        td.classList.toggle("active-cell", td.dataset.rc === `${rowKey}-${colKey}`);
+      });
+    }
+
+    function updateTimingsUI() {
+      const { tH, tL, f, cycle16 } = getTimings();
+      document.getElementById("rbDisplay").innerHTML = `R<sub>B</sub> = ${(rb / 1000).toFixed(1).replace(".", ",")} kΩ`;
+      document.getElementById("valTh").textContent = `${tH.toFixed(2).replace(".", ",")} s`;
+      document.getElementById("valTl").textContent = `${tL.toFixed(2).replace(".", ",")} s`;
+      document.getElementById("valFreq").textContent = `${f.toFixed(2).replace(".", ",")} Hz`;
+      document.getElementById("valCycle").textContent = `${cycle16.toFixed(1).replace(".", ",")} s`;
+    }
+
+    function buildTruthTable() {
+      const tbody = document.getElementById("truthBody");
+      tbody.innerHTML = "";
+      for (let i = 0; i < 16; i++) {
+        const L = evalCircuit(i, "normal");
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td>${i}</td>
+          <td>${L.QD}</td><td>${L.QC}</td><td>${L.QB}</td><td>${L.QA}</td>
+          <td><strong>${L.X}</strong></td>
+          <td><span class="pill-light ${L.V1 ? 'g' : ''}"></span></td>
+          <td><span class="pill-light ${L.A1 ? 'y' : ''}"></span></td>
+          <td><span class="pill-light ${L.R1 ? 'r' : ''}"></span></td>
+          <td><span class="pill-light ${L.V2 ? 'g' : ''}"></span></td>
+          <td><span class="pill-light ${L.A2 ? 'y' : ''}"></span></td>
+          <td><span class="pill-light ${L.R2 ? 'r' : ''}"></span></td>
+          <td style="font-family:var(--font-sans);text-align:left">${L.phase}</td>
+        `;
+        tr.addEventListener("click", () => {
+          state = i;
+          cycleElapsed = 0;
+          updateUI();
+        });
+        tbody.appendChild(tr);
+      }
+    }
+
+    function buildKarnaughMaps() {
+      const gray = ["00", "01", "11", "10"];
+      const maps = [
+        { title: "Vermelho 1 (R₁ = Q̄_D)", sub: "Octeto em Q_D = 0 (m₀ a m₇)", fn: L => L.R1 },
+        { title: "Vermelho 2 (R₂ = Q_D)", sub: "Octeto em Q_D = 1 (m₈ a m₁₅)", fn: L => L.R2 },
+        { title: "Amarelo 1 (A₁ = Q_D·Q_C·Q_B·Q_A)", sub: "Mintermo isolado m₁₅ (1111)", fn: L => L.A1 },
+        { title: "Amarelo 2 (A₂ = Q̄_D·Q_C·Q_B·Q_A)", sub: "Mintermo isolado m₇ (0111)", fn: L => L.A2 },
+        { title: "Verde 1 (V₁ = Q_D · (Q_C·Q_B·Q_A)̄)", sub: "Estados m₈ a m₁₄ (exclui m₁₅)", fn: L => L.V1 },
+        { title: "Verde 2 (V₂ = Q̄_D · (Q_C·Q_B·Q_A)̄)", sub: "Estados m₀ a m₆ (exclui m₇)", fn: L => L.V2 }
+      ];
+
+      const grid = document.getElementById("kmapGrid");
+      grid.innerHTML = maps.map(m => {
+        let rowsHtml = "";
+        gray.forEach(r => {
+          let cells = "";
+          gray.forEach(c => {
+            const dec = parseInt(r + c, 2);
+            const val = m.fn(evalCircuit(dec, "normal"));
+            cells += `<td class="${val ? 'val-1' : ''}" data-rc="${r}-${c}">${val}</td>`;
+          });
+          rowsHtml += `<tr><th>${r}</th>${cells}</tr>`;
+        });
+
+        return `
+          <div class="kmap-card">
+            <div class="kmap-title">${m.title}</div>
+            <div class="kmap-sub">${m.sub}</div>
+            <table class="kmap">
+              <thead>
+                <tr>
+                  <th>Q<sub>D</sub>Q<sub>C</sub> \\ Q<sub>B</sub>Q<sub>A</sub></th>
+                  <th>00</th><th>01</th><th>11</th><th>10</th>
+                </tr>
+              </thead>
+              <tbody>${rowsHtml}</tbody>
+            </table>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function buildFaultLab() {
+      const grid = document.getElementById("faultGrid");
+      grid.innerHTML = FAULTS.map(f => `
+        <div class="fault-card ${f.id === activeFault ? 'selected' : ''} ${f.id === 'normal' ? 'normal' : ''}" data-fault="${f.id}">
+          <div class="fault-title">${f.title}</div>
+          <div class="fault-desc">${f.desc}</div>
+        </div>
+      `).join("");
+
+      grid.querySelectorAll(".fault-card").forEach(card => {
+        card.addEventListener("click", () => {
+          activeFault = card.dataset.fault;
+          grid.querySelectorAll(".fault-card").forEach(c => c.classList.remove("selected"));
+          card.classList.add("selected");
+          updateUI();
+        });
+      });
+    }
+
+    function advanceState() {
+      let step = 1;
+      if (activeFault === "no_c2_noise" && Math.random() < 0.35) {
+        step = 2 + Math.floor(Math.random() * 2);
+      }
+      state = (state + step) % 16;
+      updateUI();
+    }
+
+    function tick(now) {
+      const dtReal = Math.min(0.05, (now - lastTimestamp) / 1000);
+      lastTimestamp = now;
+
+      const { tH, tL, T } = getTimings();
+      const dtSim = running ? dtReal * speedMult : 0;
+
+      if (running) {
+        cycleElapsed += dtSim;
+        if (cycleElapsed >= T) {
+          cycleElapsed %= T;
+          advanceState();
+        }
+      }
+
+      let pin3 = 1;
+      let vc1 = 2.5;
+      if (cycleElapsed < tH) {
+        pin3 = 1;
+        const p = cycleElapsed / tH;
+        vc1 = 1.67 + 1.66 * (1 - Math.exp(-3 * p)) / (1 - Math.exp(-3));
+      } else {
+        pin3 = 0;
+        const p = (cycleElapsed - tH) / tL;
+        vc1 = 3.33 - 1.66 * (1 - Math.exp(-3 * p)) / (1 - Math.exp(-3));
+      }
+
+      document.getElementById("clockLed").classList.toggle("on", pin3 === 0);
+
+      if (running) {
+        scopeV.push(vc1); scopeV.shift();
+        scopeOut.push(pin3); scopeOut.shift();
+        drawScope();
+      }
+
+      const logic = evalCircuit(state);
+      renderCars(running ? dtReal * Math.min(speedMult, 2) : 0, logic);
+
+      requestAnimationFrame(tick);
+    }
+
+    document.getElementById("btnPlayPause").addEventListener("click", (e) => {
+      running = !running;
+      e.target.textContent = running ? "⏸ Pausar" : "▶ Continuar";
+    });
+
+    document.getElementById("btnStep").addEventListener("click", () => {
+      cycleElapsed = 0;
+      advanceState();
+    });
+
+    document.getElementById("btnReset").addEventListener("click", () => {
+      state = 0;
+      cycleElapsed = 0;
+      updateUI();
+    });
+
+    document.getElementById("rbSlider").addEventListener("input", (e) => {
+      rb = Number(e.target.value);
+      updateTimingsUI();
+    });
+
+    document.querySelectorAll(".speed-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        speedMult = Number(btn.dataset.speed);
+        document.querySelectorAll(".speed-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+      });
+    });
+
+    document.querySelectorAll(".tab-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+        document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
+        btn.classList.add("active");
+        document.getElementById(btn.dataset.tab).classList.add("active");
+      });
+    });
+
+    document.getElementById("btnShare").addEventListener("click", () => {
+      const hash = `#s=${state}&rb=${rb}&f=${activeFault}`;
+      history.replaceState(null, "", hash);
+      const url = window.location.href;
+      if (navigator.clipboard) {
+        navigator.clipboard.writeText(url).catch(() => {});
+      }
+      const toast = document.getElementById("toast");
+      toast.textContent = "Link atualizado! Compartilhe a URL ou este arquivo HTML único.";
+      toast.classList.add("show");
+      setTimeout(() => toast.classList.remove("show"), 3000);
+    });
+
+    function loadFromHash() {
+      const hash = window.location.hash.slice(1);
+      if (!hash) return;
+      const params = new URLSearchParams(hash);
+      if (params.has("s")) state = Math.max(0, Math.min(15, Number(params.get("s")) || 0));
+      if (params.has("rb")) {
+        rb = Math.max(1000, Math.min(10000, Number(params.get("rb")) || 5000));
+        document.getElementById("rbSlider").value = rb;
+      }
+      if (params.has("f") && FAULTS.some(x => x.id === params.get("f"))) {
+        activeFault = params.get("f");
+      }
+    }
+
+    loadFromHash();
+    buildTruthTable();
+    buildKarnaughMaps();
+    buildFaultLab();
+    updateTimingsUI();
+    updateUI();
+    drawScope();
+    requestAnimationFrame(tick);
+  </script>
+</body>
+</html>
