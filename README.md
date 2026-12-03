@@ -1,4 +1,4 @@
-# 🚦 Semáforo Digital TTL — Cruzamento de Duas Vias
+#  Semáforo Digital TTL — Duas Vias
 
 Aplicação web didática, visual e interativa que simula um **controlador de semáforo de duas vias em hardware puro** (sem microcontroladores), utilizando circuitos integrados da família TTL série `74LS` e o temporizador `NE555N`.
 
@@ -6,7 +6,7 @@ Todo o simulador está contido em um **único arquivo HTML** (`index.html`), sem
 
 ---
 
-## ✨ Funcionalidades do Simulador
+##  Funcionalidades do simulador
 
 - **Cruzamento Animado (Via 1 × Via 2):** Semáforos sincronizados com carros animados que respeitam os sinais Verde, Amarelo e Vermelho.
 - **Estágio 1 — Gerador de Clock (`NE555N` em modo astável):**
@@ -27,7 +27,7 @@ Todo o simulador está contido em um **único arquivo HTML** (`index.html`), sem
 
 ---
 
-## 🧠 Equações Lógicas
+##  Equações Lógicas
 
 Definindo a variável auxiliar $X = Q_A \cdot Q_B \cdot Q_C$:
 
@@ -42,7 +42,7 @@ Definindo a variável auxiliar $X = Q_A \cdot Q_B \cdot Q_C$:
 
 ---
 
-## 🧩 Lista de Componentes do Circuito Real
+##  Lista de Componentes do Circuito Real
 
 - `1×` CI `NE555N` (DIP-8) — Oscilador astável
 - `1×` CI `SN74LS193N` (DIP-16) — Contador binário síncrono de 4 bits
@@ -56,7 +56,7 @@ Definindo a variável auxiliar $X = Q_A \cdot Q_B \cdot Q_C$:
 
 ---
 
-## 🚀 Como Usar
+## Como Usar
 
 1. Abra o arquivo [`index.html`](index.html) diretamente em qualquer navegador moderno, **ou**
 2. Publique o repositório no **GitHub Pages** (`Settings → Pages → Deploy from a branch → main / root`) para gerar um link público instantâneo.
